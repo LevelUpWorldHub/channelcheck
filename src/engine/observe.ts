@@ -193,33 +193,65 @@ function finishDeny(
   markers: GuestMarker[],
   evidence: string[],
 ): ObserveRow {
-  const denied = markers.filter((marker) => marker.event === "connect-failed" && marker.fields.errno === "EACCES" && marker.fields.call === "open");
-  const otherFail = markers.filter((marker) => marker.event === "connect-failed" && !denied.includes(marker));
+  const denyErrnos = markers
+    .filter((marker) => marker.event === "connect-failed" && marker.fields.call === "open")
+    .map((marker) => ({ marker, errno: denyErrnoName(marker) }));
+  const denied = denyErrnos.filter((item) => item.errno !== null);
+  const otherFail = markers.filter(
+    (marker) => marker.event === "connect-failed" && !denied.some((item) => item.marker === marker),
+  );
   const ok = markers.filter((marker) => marker.event === "connect-ok");
+  const observed = denied.map((item) => describeDenyErrno(item.marker, item.errno as string)).join("; ");
   if (ok.length && denied.length) {
-    return { ...base, verdict: "mismatch", evidence: ["transcript contains both connect-ok and an EACCES open failure", ...evidence] };
+    return { ...base, verdict: "mismatch", evidence: [`transcript contains both connect-ok and a denial open failure (${observed})`, ...evidence] };
   }
   if (ok.length) {
     return { ...base, verdict: "mismatch", evidence: ["guest printed connect-ok, so the channel connect was not denied", ...evidence] };
   }
   if (denied.length && status.kvm === "yes") {
-    return { ...base, verdict: "matched", evidence: ["guest printed connect-failed errno=EACCES call=open and host status records kvm=yes", ...evidence] };
+    return { ...base, verdict: "matched", evidence: [`observed denial errno on open: ${observed}; host status records kvm=yes`, ...evidence] };
   }
   if (denied.length) {
-    return { ...base, verdict: "inconclusive", evidence: ["guest printed an EACCES open failure, but KVM was not recorded as yes", ...evidence] };
+    return { ...base, verdict: "inconclusive", evidence: [`errno criterion met: guest printed a denial open failure (${observed}), but KVM was not recorded as yes`, ...evidence] };
   }
   if (otherFail.length) {
     return {
       ...base,
       verdict: "inconclusive",
-      evidence: ["guest printed a connect failure that is not errno=EACCES call=open, so it is not counted as the secpol denial", ...evidence],
+      evidence: ["guest printed a connect failure that is not an EACCES or EPERM failure on open, so it is not counted as the secpol denial", ...evidence],
     };
   }
   return {
     ...base,
     verdict: "inconclusive",
-    evidence: ["transcript has no deny marker for an EACCES failure on open", ...evidence],
+    evidence: ["transcript has no deny marker for an EACCES or EPERM failure on open", ...evidence],
   };
+}
+
+// QNX 8 errno values from SDP 8.0 sys/errno.h: EPERM 1, ENOENT 2, EACCES 13, EINVAL 22.
+const QNX_ERRNO_NUMBERS: Record<string, string> = { "1": "EPERM", "2": "ENOENT", "13": "EACCES", "22": "EINVAL" };
+
+/**
+ * The errno of a connect-failed marker, as a name. The guest classifies errno
+ * with the EACCES constant and otherwise prints errno=other value=N, so a
+ * numeric value is mapped back through the QNX 8 header values.
+ */
+function denyErrnoName(marker: GuestMarker): string | null {
+  const errno = marker.fields.errno;
+  let name = errno;
+  if (errno === "other" || (errno !== undefined && /^\d+$/.test(errno))) {
+    const numeric = errno === "other" ? marker.fields.value : errno;
+    if (numeric === undefined) return null;
+    name = QNX_ERRNO_NUMBERS[numeric] ?? `errno ${numeric}`;
+  }
+  if (name === "EACCES" || name === "EPERM") return name;
+  return null;
+}
+
+function describeDenyErrno(marker: GuestMarker, name: string): string {
+  const note = name === "EPERM" ? "QNX 8 denial code" : "POSIX permission-denied code";
+  const numeric = name === "EPERM" ? "1" : "13";
+  return `${name} (${numeric}, ${note}); marker: ${marker.line}`;
 }
 
 function finishDeadlock(

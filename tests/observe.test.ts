@@ -184,3 +184,89 @@ describe("predicted vs observed", () => {
     expect(rows[0].verdict).toBe("inconclusive");
   });
 });
+
+describe("deny errno acceptance (EACCES or EPERM, QNX 8)", () => {
+  const kvmNo = "outcome=exited\nkvm=no\nwaited_sec=2\n";
+  const denyRow = (marker: string, status: string) =>
+    compareObserved([prediction("deny", denyScan, "QNX-SEC-MISSING-ALLOW", `${marker}\n`, status)])[0];
+
+  it("matches a named EACCES open failure with kvm=yes", () => {
+    const row = denyRow("CHANNELCHECK_MARKER scenario=deny event=connect-failed errno=EACCES call=open", kvmExited);
+    expect(row.verdict).toBe("matched");
+    expect(row.evidence.join("\n")).toContain("EACCES (13");
+  });
+
+  it("matches a numeric EACCES (13) open failure with kvm=yes", () => {
+    const row = denyRow("CHANNELCHECK_MARKER scenario=deny event=connect-failed errno=other value=13 call=open", kvmExited);
+    expect(row.verdict).toBe("matched");
+  });
+
+  it("matches an EPERM (1) open failure with kvm=yes, as the guest printed it on QNX 8", () => {
+    const row = denyRow("CHANNELCHECK_MARKER scenario=deny event=connect-failed errno=other value=1 call=open", kvmExited);
+    expect(row.verdict).toBe("matched");
+    expect(row.evidence.join("\n")).toContain("EPERM (1, QNX 8 denial code)");
+  });
+
+  it("matches a named EPERM open failure with kvm=yes", () => {
+    const row = denyRow("CHANNELCHECK_MARKER scenario=deny event=connect-failed errno=EPERM call=open", kvmExited);
+    expect(row.verdict).toBe("matched");
+  });
+
+  it("does not count EINVAL (22) on open as the denial", () => {
+    const row = denyRow("CHANNELCHECK_MARKER scenario=deny event=connect-failed errno=other value=22 call=open", kvmExited);
+    expect(row.verdict).toBe("inconclusive");
+    expect(row.evidence.join("\n")).not.toContain("errno criterion met");
+  });
+
+  it("does not count ENOENT (2) on open as the denial", () => {
+    const row = denyRow("CHANNELCHECK_MARKER scenario=deny event=connect-failed errno=other value=2 call=open", kvmExited);
+    expect(row.verdict).toBe("inconclusive");
+  });
+
+  it("does not count an EPERM failure on MsgSend as the open denial", () => {
+    const row = denyRow("CHANNELCHECK_MARKER scenario=deny event=connect-failed errno=other value=1 call=msgsend", kvmExited);
+    expect(row.verdict).toBe("inconclusive");
+  });
+
+  it("keeps kvm=no inconclusive even when the EPERM errno criterion is met", () => {
+    const row = denyRow("CHANNELCHECK_MARKER scenario=deny event=connect-failed errno=other value=1 call=open", kvmNo);
+    expect(row.verdict).toBe("inconclusive");
+    expect(row.evidence.join("\n")).toContain("errno criterion met");
+    expect(row.evidence.join("\n")).toContain("kvm=no");
+  });
+
+  it("keeps kvm=no inconclusive for EACCES too", () => {
+    const row = denyRow("CHANNELCHECK_MARKER scenario=deny event=connect-failed errno=EACCES call=open", kvmNo);
+    expect(row.verdict).toBe("inconclusive");
+  });
+
+  it("is a mismatch when connect-ok and an EPERM denial both appear", () => {
+    const transcript = [
+      "CHANNELCHECK_MARKER scenario=deny event=connect-ok",
+      "CHANNELCHECK_MARKER scenario=deny event=connect-failed errno=other value=1 call=open",
+    ].join("\n");
+    const row = compareObserved([prediction("deny", denyScan, "QNX-SEC-MISSING-ALLOW", transcript, kvmExited)])[0];
+    expect(row.verdict).toBe("mismatch");
+  });
+});
+
+describe("committed real QNX transcripts", () => {
+  const t = (name: string) => readFileSync(path.join(root, "docs/qnx-observed/transcripts", name), "utf8");
+
+  it("scores the real deny transcript: EPERM errno criterion met, inconclusive because kvm=no", () => {
+    const rows = compareObserved([
+      prediction("deny", denyScan, "QNX-SEC-MISSING-ALLOW", t("deny.serial"), t("deny.status")),
+    ]);
+    expect(rows[0].verdict).toBe("inconclusive");
+    expect(rows[0].evidence[0]).toContain("errno criterion met");
+    expect(rows[0].evidence[0]).toContain("EPERM (1, QNX 8 denial code)");
+  });
+
+  it("does not count the real deny-control MsgSend EINVAL (22) as a denial", () => {
+    const rows = compareObserved([
+      prediction("deny", denyScan, "QNX-SEC-MISSING-ALLOW", t("deny-control.serial"), t("deny-control.status")),
+    ]);
+    expect(rows[0].verdict).not.toBe("matched");
+    expect(rows[0].evidence.join("\n")).not.toContain("errno criterion met");
+  });
+});

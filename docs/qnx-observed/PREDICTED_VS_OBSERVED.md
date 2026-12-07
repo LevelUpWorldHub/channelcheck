@@ -18,7 +18,7 @@ Predicted:
 
 Evidence:
 
-- guest printed a connect failure that is not errno=EACCES call=open, so it is not counted as the secpol denial
+- errno criterion met: guest printed a denial open failure (EPERM (1, QNX 8 denial code); marker: CHANNELCHECK_MARKER scenario=deny event=connect-failed errno=other value=1 call=open), but KVM was not recorded as yes
 - host status records kvm=no, so this boot is not a KVM observation
 - host waited_sec=2 is the host wait limit, not a measured guest time
 - CHANNELCHECK_MARKER scenario=deny event=script

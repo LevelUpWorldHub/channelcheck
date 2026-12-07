@@ -8,3 +8,7 @@ Two byte-level normalizations, nothing else:
 - `transcripts/starter.serial` had its NUL (0x00) bytes removed so it is a text file.
 
 Every `CHANNELCHECK_MARKER` line is otherwise byte-for-byte what QEMU captured.
+
+## Report regeneration
+
+`PREDICTED_VS_OBSERVED.md` was regenerated on Dec 7, 2026 with `channelcheck compare` from the transcript and status files in this folder (the real Dec 7 run, TCG). No new QNX run was made, and no transcript changed. The only difference is the scoring: by Mark's decision of Dec 7, 2026, the deny check accepts `EPERM` (1) as well as `EACCES` (13), so the deny row now reads "errno criterion met" with `EPERM (1, QNX 8 denial code)`. It is still **inconclusive** because the host status records `kvm=no`.

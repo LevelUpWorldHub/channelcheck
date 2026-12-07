@@ -133,6 +133,59 @@ function main(argv: string[]): void {
     serve(port);
     return;
   }
+  // compare takes only flags; it must not load a positional workspace.
+  if (command === "compare") {
+    const out = argValue(rest, "--out");
+    if (!out) {
+      console.error("channelcheck: compare requires --out");
+      process.exit(2);
+    }
+    const cases: ObserveCase[] = [];
+    for (let i = 0; i < rest.length; i++) {
+      const flag = rest[i];
+      if (flag === "--out") {
+        i++;
+        continue;
+      }
+      if (flag === "--scan") {
+        const [id, dir, transcript, status, rule] = splitSpec(rest[i + 1], 5);
+        i++;
+        const loaded = load(dir);
+        cases.push({
+          id,
+          kind: "prediction",
+          expectedRule: rule,
+          scenario: id,
+          scan: scanWorkspace(loaded.files),
+          transcript: readOrNull(transcript),
+          hostStatus: readOrNull(status),
+        });
+        continue;
+      }
+      if (flag === "--boot") {
+        const [id, scenario, transcript, status] = splitSpec(rest[i + 1], 4);
+        i++;
+        cases.push({
+          id,
+          kind: "boot",
+          scenario,
+          transcript: readOrNull(transcript),
+          hostStatus: readOrNull(status),
+        });
+      }
+    }
+    if (!cases.length) {
+      console.error("channelcheck: compare requires at least one --scan or --boot");
+      process.exit(2);
+    }
+    const rows = compareObserved(cases);
+    const markdown = `${observedMarkdown(rows, cases)}\n`;
+    mkdirSync(path.dirname(path.resolve(out)), { recursive: true });
+    writeFileSync(out, markdown);
+    console.log(compareSummary(rows));
+    console.log(`wrote ${out}`);
+    return;
+  }
   const target = positional(rest);
   const { dir, files } = load(target);
   if (!files.length) {
@@ -189,58 +242,6 @@ function main(argv: string[]): void {
     const again = scanWorkspace(fixed.files);
     console.log(`Wrote ${fixed.applied} file(s).`);
     console.log(toText(again));
-    return;
-  }
-  if (command === "compare") {
-    const out = argValue(rest, "--out");
-    if (!out) {
-      console.error("channelcheck: compare requires --out");
-      process.exit(2);
-    }
-    const cases: ObserveCase[] = [];
-    for (let i = 0; i < rest.length; i++) {
-      const flag = rest[i];
-      if (flag === "--out") {
-        i++;
-        continue;
-      }
-      if (flag === "--scan") {
-        const [id, dir, transcript, status, rule] = splitSpec(rest[i + 1], 5);
-        i++;
-        const loaded = load(dir);
-        cases.push({
-          id,
-          kind: "prediction",
-          expectedRule: rule,
-          scenario: id,
-          scan: scanWorkspace(loaded.files),
-          transcript: readOrNull(transcript),
-          hostStatus: readOrNull(status),
-        });
-        continue;
-      }
-      if (flag === "--boot") {
-        const [id, scenario, transcript, status] = splitSpec(rest[i + 1], 4);
-        i++;
-        cases.push({
-          id,
-          kind: "boot",
-          scenario,
-          transcript: readOrNull(transcript),
-          hostStatus: readOrNull(status),
-        });
-      }
-    }
-    if (!cases.length) {
-      console.error("channelcheck: compare requires at least one --scan or --boot");
-      process.exit(2);
-    }
-    const rows = compareObserved(cases);
-    const markdown = `${observedMarkdown(rows, cases)}\n`;
-    mkdirSync(path.dirname(path.resolve(out)), { recursive: true });
-    writeFileSync(out, markdown);
-    console.log(compareSummary(rows));
-    console.log(`wrote ${out}`);
     return;
   }
   if (command === "ci") {

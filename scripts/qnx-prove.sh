@@ -18,6 +18,9 @@ REPORT="$OUT/PREDICTED_VS_OBSERVED.md"
 DENY_WAIT="${CHANNELCHECK_DENY_WAIT:-60}"
 DEADLOCK_WAIT="${CHANNELCHECK_DEADLOCK_WAIT:-60}"
 STARTER_WAIT="${CHANNELCHECK_STARTER_WAIT:-180}"
+# kvm (default) or tcg. tcg is for hosts where KVM is unusable; every status
+# file records accel= and kvm= so a TCG run is never reported as KVM.
+ACCEL="${CHANNELCHECK_ACCEL:-kvm}"
 
 die() {
   echo "channelcheck: $*" >&2
@@ -40,6 +43,9 @@ It does not invent qcc, mkifs, secpolcompile, or QEMU output.
 
 --check   run the SDP / KVM preflight and exit
 --help    show this text
+
+CHANNELCHECK_ACCEL=tcg boots under QEMU TCG instead of KVM. The report
+then says kvm=no; ChannelCheck scores such runs as inconclusive, not matched.
 
 Wait limits (host seconds, not measured guest times):
   CHANNELCHECK_DENY_WAIT        default 60
@@ -84,7 +90,11 @@ preflight() {
     done
   fi
   [ -n "$READELF" ] || die "No readelf under $QNX_HOST/usr/bin. Refusing to guess the libc SONAME."
-  if [ ! -r /dev/kvm ] || [ ! -w /dev/kvm ]; then
+  case "$ACCEL" in
+    kvm|tcg) ;;
+    *) die "CHANNELCHECK_ACCEL must be kvm or tcg, not $ACCEL" ;;
+  esac
+  if [ "$ACCEL" = kvm ] && { [ ! -r /dev/kvm ] || [ ! -w /dev/kvm ]; }; then
     die "/dev/kvm is not readable and writable. Install qemu-kvm (the QSTI guide's qemu-kvm package) and add this user to the kvm group. Refusing to boot without KVM."
   fi
   command -v node >/dev/null 2>&1 || die "node is not on PATH. ChannelCheck needs Node 22 to score the transcripts."
@@ -104,6 +114,13 @@ rewrite_buildfile() {
   local libc=$2
   local interp=$3
   local tmp
+  # QNX 8 ships the dynamic linker as its own file (usr/lib/ldqnx-64.so.2).
+  # QNX 7 used libc as the interpreter. Link to whichever the SDP has.
+  local base
+  base=$(basename "$interp")
+  if [ -f "$QNX_TARGET/x86_64/usr/lib/$base" ] || [ -f "$QNX_TARGET/x86_64/lib/$base" ]; then
+    libc=$base
+  fi
   tmp=$(mktemp)
   awk -v libc="$libc" -v interp="$interp" '
     /procmgr_symlink/ && /ldqnx/ {
@@ -176,7 +193,11 @@ stage_probe() {
   append_needed "$stage/$buildfile" $(sort -u "$needed_file")
   rm -f "$needed_file"
   echo "channelcheck: mkifs -v $buildfile ${name}.ifs"
-  if ! (cd "$stage" && mkifs -v "$buildfile" "${name}.ifs") > "$LOGS/$name.mkifs.txt" 2>&1; then
+  # mkifs resolves bare host names through MKIFS_PATH, not the cwd. Put the
+  # staging dir first, then the SDP x86_64 target dirs.
+  local t="$QNX_TARGET/x86_64"
+  local mpath="$stage:$t/boot/sys:$t/sbin:$t/usr/sbin:$t/bin:$t/usr/bin:$t/lib:$t/lib/dll:$t/usr/lib"
+  if ! (cd "$stage" && MKIFS_PATH="$mpath" mkifs -v "$buildfile" "${name}.ifs") > "$LOGS/$name.mkifs.txt" 2>&1; then
     echo "channelcheck: mkifs failed. Log: $LOGS/$name.mkifs.txt" >&2
     tail -n 40 "$LOGS/$name.mkifs.txt" >&2 || true
     die "mkifs failed for $name"
@@ -212,6 +233,7 @@ write_status() {
   cat > "$file" <<EOF
 outcome=$outcome
 kvm=$kvm
+accel=$ACCEL
 waited_sec=$waited
 EOF
 }
@@ -226,7 +248,7 @@ boot_probe() {
   [ -f "$ifs" ] || die "IFS missing: $ifs"
   local cmd=(
     qemu-system-x86_64
-    -accel kvm
+    -accel "$ACCEL"
     -cpu max
     -smp 1
     -m 512
@@ -237,7 +259,8 @@ boot_probe() {
   write_preamble "$serial" \
     "scenario=$name" \
     "qemu_command=${cmd[*]}" \
-    "cpu_flag=-cpu max is the QNX blog flag; -accel kvm and -m 512 are not on that page" \
+    "cpu_flag=-cpu max is the QNX blog flag; -accel and -m 512 are not on that page" \
+    "accel=$ACCEL" \
     "note=lines that do not start with # channelcheck-host came from QEMU"
   echo "channelcheck: booting $name (host wait limit ${wait_limit}s)"
   "${cmd[@]}" >> "$serial" 2>&1 &
@@ -250,7 +273,7 @@ boot_probe() {
     if kill -0 "$qpid" 2>/dev/null; then
       kvm=$(kvm_of_pid "$qpid")
     fi
-    if [ "$mode" = "deny" ]; then
+    if [ "$mode" = "deny" ] || [ "$mode" = "deny-control" ]; then
       if grep -q 'CHANNELCHECK_MARKER scenario=deny event=connect-failed' "$serial" \
         || grep -q 'CHANNELCHECK_MARKER scenario=deny event=connect-ok' "$serial"; then
         outcome=exited
@@ -323,26 +346,39 @@ EOF
   if [ ! -f "$STARTER/output/qemu.out" ]; then
     : > "$STARTER/output/qemu.out" || true
   fi
-  echo "channelcheck: mkqnximage --run=-h (headless; console is output/qemu.out)"
+  # mkqnximage --run needs a host bridge (brctl, qemu-bridge-helper, sudo
+  # setup). The starter only has to prove the image reaches its shell, so
+  # boot the same output/ifs.bin and disk with QEMU directly, no network.
+  local starter_cmd=(
+    qemu-system-x86_64
+    -accel "$ACCEL"
+    -cpu max
+    -smp 2
+    -m 1G
+    -display none
+    -drive "file=$STARTER/output/disk-qemu.vmdk,if=ide,id=drv0,snapshot=on"
+    -kernel "$STARTER/output/ifs.bin"
+    -serial "file:$STARTER/output/qemu.out"
+  )
+  rm -f "$STARTER/output/qemu.out"
+  echo "channelcheck: booting starter (mkqnximage image, host wait limit ${STARTER_WAIT}s)"
+  echo "${starter_cmd[*]}" > "$LOGS/starter.qemu-command.txt"
   local start now elapsed runpid
   start=$(date +%s)
-  # --run=-h is documented to start headless. Background it so a build that
-  # waits inside the helper still lets this script poll output/qemu.out.
-  (
-    cd "$STARTER"
-    mkqnximage --type=qemu --arch=x86_64 --run=-h </dev/null
-  ) > "$LOGS/starter.mkqnximage-run.txt" 2>&1 &
+  "${starter_cmd[@]}" > "$LOGS/starter.qemu-run.txt" 2>&1 &
   runpid=$!
   local outcome=timeout kvm=unknown
   while true; do
     now=$(date +%s)
     elapsed=$((now - start))
-    local qpid
-    qpid=$(pgrep -n -f 'qemu-system-x86_64' || true)
-    if [ -n "$qpid" ]; then
-      kvm=$(kvm_of_pid "$qpid")
+    if kill -0 "$runpid" 2>/dev/null; then
+      kvm=$(kvm_of_pid "$runpid")
+    else
+      outcome=boot-failed
+      break
     fi
     if [ -f "$STARTER/output/qemu.out" ] && grep -q 'CHANNELCHECK_MARKER scenario=starter event=post-start' "$STARTER/output/qemu.out"; then
+      sleep 2
       outcome=exited
       break
     fi
@@ -352,21 +388,18 @@ EOF
     fi
     sleep 2
   done
-  (
-    cd "$STARTER"
-    mkqnximage --stop </dev/null
-  ) > "$LOGS/starter.mkqnximage-stop.txt" 2>&1 || true
   if kill -0 "$runpid" 2>/dev/null; then
     kill "$runpid" 2>/dev/null || true
   fi
   wait "$runpid" 2>/dev/null || true
-  sleep 1
   now=$(date +%s)
   elapsed=$((now - start))
   if [ -f "$STARTER/output/qemu.out" ]; then
     {
       echo "# channelcheck-host scenario=starter"
-      echo "# channelcheck-host source=output/qemu.out from mkqnximage --run=-h"
+      echo "# channelcheck-host source=output/qemu.out (QEMU -serial file) booting the mkqnximage output/ifs.bin"
+      echo "# channelcheck-host qemu_command=${starter_cmd[*]}"
+      echo "# channelcheck-host accel=$ACCEL"
       echo "# channelcheck-host note=bytes below were copied from QEMU's console file"
       cat "$STARTER/output/qemu.out"
     } > "$serial"
@@ -394,15 +427,36 @@ mkdir -p "$TRANSCRIPTS" "$LOGS"
 echo "channelcheck: compiling x86_64 samples with qcc -Vgcc_ntox86_64"
 make -C "$ROOT/examples/prove-deny" CPU=x86_64 gate_rm gate_client deny.secpol.bin
 make -C "$ROOT/examples/prove-deadlock" CPU=x86_64 left_rm right_rm trigger deadlock.secpol.bin
-make -C "$ROOT/examples/adas-sensor-bus" CPU=x86_64 sensor_rm fusion adas.secpol.bin
-make -C "$ROOT/examples/factory-plc" CPU=x86_64 plc_cell supervisor plc.secpol.bin
-make -C "$ROOT/examples/hardened-baseline" CPU=x86_64 telemetry_rm telemetry_client telemetry.secpol.bin
-make -C "$ROOT/examples/infusion-pump" CPU=x86_64 pump_rm clinician_ui pump.secpol.bin
+# The scan-only examples are not booted. Build them best-effort so a real
+# qcc / secpolcompile rejection is logged instead of hiding the two probes.
+build_extra() {
+  local dir=$1
+  shift
+  if make -C "$ROOT/examples/$dir" CPU=x86_64 "$@" > "$LOGS/extra.$dir.txt" 2>&1; then
+    echo "channelcheck: extra example $dir built" | tee -a "$LOGS/extra-examples.txt"
+  else
+    echo "channelcheck: extra example $dir FAILED to build (not booted). Log: $LOGS/extra.$dir.txt" | tee -a "$LOGS/extra-examples.txt"
+  fi
+}
+: > "$LOGS/extra-examples.txt"
+build_extra adas-sensor-bus sensor_rm fusion adas.secpol.bin
+build_extra factory-plc plc_cell supervisor plc.secpol.bin
+build_extra hardened-baseline telemetry_rm telemetry_client telemetry.secpol.bin
+build_extra infusion-pump pump_rm clinician_ui pump.secpol.bin
 
 stage_probe deny "$ROOT/examples/prove-deny" deny.build gate_rm gate_client
 stage_probe deadlock "$ROOT/examples/prove-deadlock" deadlock.build left_rm right_rm trigger
 
+# Control: the same deny image with the one missing allow rule added. If the
+# open then succeeds, the denial above was caused by that rule's absence.
+stage_probe deny-control "$ROOT/examples/prove-deny" deny.build gate_rm gate_client
+printf '\n# deny-control only: the rule ChannelCheck says is missing.\nallow gate_client_t gate_t:channel connect;\n' >> "$STAGING/deny-control/deny.secpol"
+(cd "$STAGING/deny-control" && secpolcompile -o deny.secpol.bin deny.secpol && rm -f deny.ifs \
+  && MKIFS_PATH="$STAGING/deny-control:$QNX_TARGET/x86_64/boot/sys:$QNX_TARGET/x86_64/sbin:$QNX_TARGET/x86_64/usr/sbin:$QNX_TARGET/x86_64/bin:$QNX_TARGET/x86_64/usr/bin:$QNX_TARGET/x86_64/lib:$QNX_TARGET/x86_64/lib/dll:$QNX_TARGET/x86_64/usr/lib" mkifs deny.build deny-control.ifs) \
+  > "$LOGS/deny-control.rebuild.txt" 2>&1 || die "deny-control rebuild failed. Log: $LOGS/deny-control.rebuild.txt"
+
 boot_probe deny "$DENY_WAIT" deny
+boot_probe deny-control "$DENY_WAIT" deny-control
 boot_probe deadlock "$DEADLOCK_WAIT" deadlock
 boot_starter
 node "$ROOT/node_modules/tsx/dist/cli.mjs" "$ROOT/src/cli/index.ts" compare \

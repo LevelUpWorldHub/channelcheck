@@ -58,7 +58,7 @@ Drop your own `.build`, `.secpol`, and `.c` files onto the workbench. Edit them 
 
 ## QNX SDP 8.0 and QEMU
 
-Target for the proof run: **QNX SDP 8.0**, guest **QEMU x86_64**, toolchain **`qcc -Vgcc_ntox86_64`**. Host: Linux x86_64 with KVM (`/dev/kvm`).
+Target for the proof run: **QNX SDP 8.0**, guest **QEMU x86_64**, toolchain **`qcc -Vgcc_ntox86_64`**. Host: Linux x86_64 with KVM (`/dev/kvm`) by default, or QEMU TCG with `CHANNELCHECK_ACCEL=tcg` (the committed run used TCG; see below).
 
 One command, after the SDP environment is sourced:
 

@@ -82,14 +82,15 @@ Command: `CHANNELCHECK_ACCEL=tcg bash scripts/qnx-prove.sh` with SDP 8.0 sourced
 
 | Scenario | Predicted by ChannelCheck | Observed on QNX 8.0 (QEMU TCG) | Report verdict |
 | --- | --- | --- | --- |
-| `prove-deny` | `QNX-SEC-MISSING-ALLOW` at `gate_client.c:46`: no `allow gate_client_t gate_t:channel connect` | `open("/dev/gate")` failed with errno **1** (`EPERM` on QNX), not `EACCES`. `connect-ok` never printed. | inconclusive (errno is not the predicted `EACCES`; also `kvm=no`) |
+| `prove-deny` | `QNX-SEC-MISSING-ALLOW` at `gate_client.c:46`: no `allow gate_client_t gate_t:channel connect` | `open("/dev/gate")` failed with errno **1** (`EPERM` on QNX), not `EACCES`. `connect-ok` never printed. | inconclusive (errno criterion met: `EPERM (1, QNX 8 denial code)`; still `kvm=no`) |
 | `prove-deny` control | Adding only that allow rule should let the open through | Same image plus that one rule: `open` succeeded; the probe's raw 1-byte `MsgSend` then got errno **22** (`EINVAL`), the resource manager rejecting a non-I/O message | not scored (control run) |
 | `prove-deadlock` | `QNX-IPC-DEADLOCK` at `right_rm.c:56`: `left_rm → right_rm → left_rm` | Guest printed `event=entered` and `handler name=left_rm`, then nothing more. `event=finished` never printed; the host stopped QEMU at its 60 s wait limit. | inconclusive (`kvm=no`) |
 | starter | `mkqnximage --type=qemu --arch=x86_64` image reaches `post_start.custom` | `CHANNELCHECK_MARKER scenario=starter event=post-start`, then `uname -a`: `QNX channelcheck 8.0.0 2026/10/30-09:10:05EDT x86pc x86_64` | inconclusive (`kvm=no`) |
 
 What this shows, stated plainly:
 
-- **Deny.** The missing channel-connect rule really blocks the client on QNX 8.0, and the control proves that rule is the cause. The mismatch is the error code: QNX returned `EPERM`, while ChannelCheck's observer only counts `EACCES` on `open`. ChannelCheck should accept `EPERM` (or the observer should be changed) before this row can ever read "matched".
+- **Deny.** The missing channel-connect rule really blocks the client on QNX 8.0, and the control proves that rule is the cause. QNX 8 returned `EPERM` (1) on the denied `open`, not `EACCES` (13). On Dec 7, 2026, Mark decided that the deny check accepts `EPERM` alongside `EACCES`. The observer now maps the guest's `errno=other value=1` back to `EPERM` using the SDP 8.0 `errno.h` values, and the report reads "errno criterion met". The row is still inconclusive only because `kvm=no`. Other errnos on `open` (for example `EINVAL` 22 or `ENOENT` 2) still do not count, and neither does any failure on `MsgSend`.
+- **Report regeneration.** `docs/qnx-observed/PREDICTED_VS_OBSERVED.md` was regenerated with `channelcheck compare` from the committed real transcripts and status files after the errno change. No new QNX run was made.
 - **Deadlock.** The cycle is real: the system hangs after `left_rm` forwards to `right_rm`. `right_rm`'s handler marker never printed because `right_rm` blocks on `open("/dev/left")` (left_rm's only thread is busy in its own `MsgSend`), one call before the `MsgSend` at `right_rm.c:56` that ChannelCheck points at. The host wait is a timeout, not a measured block time.
 - **KVM.** None of these boots were KVM. A KVM-capable host should rerun `bash scripts/qnx-prove.sh` (default `CHANNELCHECK_ACCEL=kvm`) to get rows the report is allowed to call matched.
 
@@ -142,7 +143,7 @@ Not on those pages, so the script records them in the transcript preamble and a 
 - The libc symlink. The script reads the ELF interpreter and `NEEDED` entries with the SDP `readelf` and rewrites the staged buildfile. It does not keep a guessed SONAME when they disagree.
 - `-lsecpol` on resource managers that call `secpol_transition_type`. `qcc` will fail the script if that library name is wrong.
 - Whether `mkqnximage --run=-h` puts `kvm` on the QEMU command line. The script reads `/proc/<pid>/cmdline` and will not call that boot "matched" unless it does.
-- The numeric value of `EACCES`. The guest prints `errno=EACCES` only when the headers' `EACCES` compares equal. The report matches that token. It does not assume a number.
+- The numeric value of `EACCES`. The guest prints `errno=EACCES` only when the headers' `EACCES` compares equal. The report matches that token, or `errno=other value=13`. It also accepts `errno=other value=1`, which is `EPERM` in the QNX 8 `errno.h`, as a denial (decision of Dec 7, 2026).
 - `io_read_t` / `_IO_READ` field layout used by the deadlock probe. `qcc` accepts or rejects it. The report accepts a hang only if the guest prints `event=entered` and never `event=finished`.
 
 The older `scripts/qemu-x86_64.sh` and `scripts/qemu-aarch64le.sh` launchers still refuse to run without `qcc`. They are not the proof command. `virtual=x86_64,bios` images are disk images (`-drive file=…,format=raw`). `virtual=aarch64le,raw` is `qemu-system-aarch64 -M virt -kernel`. Neither launcher has been executed in this repository.

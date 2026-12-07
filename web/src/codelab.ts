@@ -67,12 +67,9 @@ npx channelcheck ci examples/hardened-baseline # exits 0`,
   {
     n: "06",
     title: "Build and boot on QNX SDP 8.0 QEMU",
-    body: "ChannelCheck itself is a host tool. It does not need qcc. The samples are real SDP 8.0 projects. On a machine where you have sourced qnxsdp-env.sh, build the x86_64 image and the aarch64le image, compile the policy, and boot QEMU. This repository's Linux CI does not have qcc or QEMU installed, so those commands are not claimed as executed output.",
+    body: "ChannelCheck itself is a host tool. It does not need qcc. On a Linux x86_64 machine where you have sourced qnxsdp-env.sh, bash scripts/qnx-prove.sh compiles with qcc -Vgcc_ntox86_64, runs secpolcompile and mkifs, and boots the prove images in QEMU with KVM. The aarch64le Makefiles use qcc -Vgcc_ntoaarch64le. This repository does not include their serial output.",
     lang: "bash",
-    code: `. /opt/qnx800/qnxsdp-env.sh
-make -C examples/adas-sensor-bus CPU=x86_64
-make -C examples/infusion-pump CPU=aarch64le
-sh scripts/qemu-x86_64.sh examples/adas-sensor-bus/adas.ifs
-sh scripts/qemu-aarch64le.sh examples/infusion-pump/pump.ifs`,
+    code: `. ~/qnx800/qnxsdp-env.sh
+bash scripts/qnx-prove.sh`,
   },
 ];

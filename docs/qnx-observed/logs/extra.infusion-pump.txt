@@ -1,0 +1,8 @@
+make: Entering directory '/workspace/channelcheck-qnx/examples/infusion-pump'
+make: 'pump_rm' is up to date.
+make: 'clinician_ui' is up to date.
+secpolcompile -o pump.secpol.bin pump.secpol
+pump.secpol:9:5: error: undefined ability PROCMGR_AID_MEM_PHYS
+1 error, 0 warnings
+make: *** [Makefile:22: pump.secpol.bin] Error 1
+make: Leaving directory '/workspace/channelcheck-qnx/examples/infusion-pump'

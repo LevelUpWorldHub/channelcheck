@@ -1,0 +1,15 @@
+# channelcheck-host scenario=deny
+# channelcheck-host qemu_command=qemu-system-x86_64 -accel tcg -cpu max -smp 1 -m 512 -display none -kernel /workspace/channelcheck-qnx/build/qnx-prove/staging/deny/deny.ifs -serial stdio
+# channelcheck-host cpu_flag=-cpu max is the QNX blog flag; -accel and -m 512 are not on that page
+# channelcheck-host accel=tcg
+# channelcheck-host note=lines that do not start with # channelcheck-host came from QEMU
+
+non UEFI or UEFI+CSM boot
+ACPI table not found (0x4746434d)
+System behaves poorly without PCID support.
+overriding mask for controller 2, vector_base 0
+CHANNELCHECK_MARKER scenario=deny event=script
+CHANNELCHECK_MARKER scenario=deny event=server-up
+CHANNELCHECK_MARKER scenario=deny event=start
+CHANNELCHECK_MARKER scenario=deny event=connect-failed errno=other value=1 call=open
+qemu-system-x86_64: terminating on signal 15 from pid 979699 (bash)

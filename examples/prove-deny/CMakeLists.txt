@@ -1,0 +1,5 @@
+cmake_minimum_required(VERSION 3.21)
+project(prove_deny C)
+add_executable(gate_rm gate_rm.c)
+add_executable(gate_client gate_client.c)
+target_link_libraries(gate_rm secpol)

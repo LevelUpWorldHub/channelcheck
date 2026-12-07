@@ -15,10 +15,10 @@ endif
 all: sensor_rm fusion ifs
 
 sensor_rm: sensor_rm.c adas_proto.h
-	$(QCC) -V$(QCC_V) -Wall -Wextra -o $@ sensor_rm.c
+	$(QCC) -V$(QCC_V) -Wall -Wextra -o $@ sensor_rm.c -lsecpol
 
 fusion: fusion.c adas_proto.h
-	$(QCC) -V$(QCC_V) -Wall -Wextra -o $@ fusion.c
+	$(QCC) -V$(QCC_V) -Wall -Wextra -o $@ fusion.c -lsecpol
 
 adas.secpol.bin: adas.secpol
 	$(SECPOLCOMPILE) -o $@ adas.secpol

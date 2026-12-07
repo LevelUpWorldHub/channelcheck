@@ -1,0 +1,36 @@
+# Channel connect is intentionally absent for gate_client_t.
+type slogger_t;
+type devc_t;
+type gate_t;
+type gate_client_t;
+
+# slogger2 needs its own paths, or QNX 8 denies its resmgr_attach (observed).
+allow_attach slogger_t { /dev/slog /dev/slog2 /dev/slog2/... };
+allow_attach devc_t /dev/ser*;
+allow_attach gate_t /dev/gate;
+
+allow gate_t self:ability {
+    spawn
+    prot_exec
+    pathspace
+};
+
+allow devc_t self:ability {
+    interrupt
+    io
+    pathspace
+    public_channel
+};
+
+allow slogger_t self:ability {
+    pathspace
+    public_channel
+};
+
+# A type with no rule at all is rejected by on -T ("Security type invalid",
+# observed on QNX 8). This ability does not grant any channel connect.
+allow gate_client_t self:ability {
+    prot_exec
+};
+
+allow { devc_t gate_t gate_client_t } slogger_t:channel connect;

@@ -1,0 +1,11 @@
+make: Entering directory '/workspace/channelcheck-qnx/examples/factory-plc'
+make: 'plc_cell' is up to date.
+make: 'supervisor' is up to date.
+secpolcompile -o plc.secpol.bin plc.secpol
+plc.secpol:6:20: error: invalid token '*'
+plc.secpol:6:20: error: syntax error
+plc.secpol:6:32: error: invalid token '*'
+plc.secpol:7:1: error: syntax error
+4 errors, 0 warnings
+make: *** [Makefile:22: plc.secpol.bin] Error 1
+make: Leaving directory '/workspace/channelcheck-qnx/examples/factory-plc'

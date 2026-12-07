@@ -1,0 +1,13 @@
+make: Entering directory '/workspace/channelcheck-qnx/examples/adas-sensor-bus'
+make: 'sensor_rm' is up to date.
+make: 'fusion' is up to date.
+secpolcompile -o adas.secpol.bin adas.secpol
+adas.secpol:8:1: error: syntax error
+adas.secpol:9:16: error: invalid token '*'
+adas.secpol:9:16: error: syntax error
+adas.secpol:9:20: error: invalid token '*'
+adas.secpol:9:22: error: invalid token '*'
+adas.secpol:12:1: error: syntax error
+6 errors, 0 warnings
+make: *** [Makefile:24: adas.secpol.bin] Error 1
+make: Leaving directory '/workspace/channelcheck-qnx/examples/adas-sensor-bus'

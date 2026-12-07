@@ -63,7 +63,7 @@ export interface SendEdge {
   path: string;
 }
 
-const GUARD = /->info\.cred|secpol_check_permission|secpol_check\b|secpol_get_permission|iofunc_check_access|ability_check|\bEPERM\b|\bEACCES\b/;
+const GUARD = /->info\.cred|ConnectClientInfo|secpol_check_permission|secpol_check\b|secpol_get_permission|iofunc_check_access|ability_check|\bEPERM\b|\bEACCES\b/;
 
 export function maskComments(content: string): string[] {
   const lines = splitLines(content);
@@ -620,7 +620,9 @@ function insertHandlerGuards(content: string): string {
     const body = lines.slice(i, Math.min(lines.length, i + 40)).join("\n");
     if (GUARD.test(body)) continue;
     const param = /resmgr_context_t\s*\*\s*([A-Za-z_]\w*)/.exec(signature)?.[1] ?? "ctp";
-    out.push(`${indent}if (${param}->info.cred.euid != 0) {`);
+    // QNX 8: struct _msg_info has no cred member (qcc rejects ctp->info.cred).
+    out.push(`${indent}struct _client_info cinfo;`);
+    out.push(`${indent}if (ConnectClientInfo(${param}->info.scoid, &cinfo, 0) == -1 || cinfo.cred.euid != 0) {`);
     out.push(`${indent}    return EPERM;`);
     out.push(`${indent}}`);
   }

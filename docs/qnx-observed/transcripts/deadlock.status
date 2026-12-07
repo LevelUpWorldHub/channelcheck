@@ -1,0 +1,4 @@
+outcome=timeout
+kvm=no
+accel=tcg
+waited_sec=61

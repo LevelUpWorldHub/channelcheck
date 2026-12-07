@@ -1,0 +1,4 @@
+channelcheck: extra example adas-sensor-bus FAILED to build (not booted). Log: /workspace/channelcheck-qnx/build/qnx-prove/logs/extra.adas-sensor-bus.txt
+channelcheck: extra example factory-plc FAILED to build (not booted). Log: /workspace/channelcheck-qnx/build/qnx-prove/logs/extra.factory-plc.txt
+channelcheck: extra example hardened-baseline built
+channelcheck: extra example infusion-pump FAILED to build (not booted). Log: /workspace/channelcheck-qnx/build/qnx-prove/logs/extra.infusion-pump.txt

@@ -7,6 +7,7 @@ export { analyze, scanWorkspace, scoreOf } from "./scan.js";
 export { applySafeFixes } from "./fixer.js";
 export { toSarif } from "./sarif.js";
 export { toMarkdown, toText } from "./report.js";
+export { compareObserved, compareSummary, guestMarkers, observedMarkdown, parseHostStatus } from "./observe.js";
 export { synthesizePolicy } from "./policy.js";
 export { unifiedDiff } from "./diff.js";
 export type {

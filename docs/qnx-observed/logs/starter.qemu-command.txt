@@ -1,0 +1,3 @@
+qemu-system-x86_64 -accel tcg -cpu max -smp 2 -m 1G -display none -drive file=/workspace/channelcheck-qnx/build/qnx-prove/starter/output/disk-qemu.vmdk,if=ide,id=drv0,snapshot=on -kernel /workspace/channelcheck-qnx/build/qnx-prove/starter/output/ifs.bin -serial file:/workspace/channelcheck-qnx/build/qnx-prove/starter/output/qemu.out
+
+Note: docs/qnx-observed/transcripts/starter.serial had its NUL (0x00) bytes removed so it is a text file; no other byte was changed.

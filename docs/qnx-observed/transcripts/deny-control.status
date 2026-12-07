@@ -1,0 +1,4 @@
+outcome=exited
+kvm=no
+accel=tcg
+waited_sec=2

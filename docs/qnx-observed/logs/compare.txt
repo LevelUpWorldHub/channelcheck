@@ -1,0 +1,2 @@
+CHANNELCHECK_COMPARE deny=inconclusive deadlock=inconclusive starter=inconclusive
+wrote /workspace/channelcheck-qnx/build/qnx-prove/PREDICTED_VS_OBSERVED.md

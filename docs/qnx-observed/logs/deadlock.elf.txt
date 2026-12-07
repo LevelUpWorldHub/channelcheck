@@ -1,0 +1,6 @@
+libc=libc.so.6
+interpreter=/usr/lib/ldqnx-64.so.2
+needed:
+libc.so.6
+libgcc_s.so.1
+libsecpol.so.1

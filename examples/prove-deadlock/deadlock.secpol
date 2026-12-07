@@ -5,6 +5,9 @@ type left_t;
 type right_t;
 type trigger_t;
 
+# slogger2 needs its own paths, or QNX 8 denies its resmgr_attach (observed).
+allow_attach slogger_t { /dev/slog /dev/slog2 /dev/slog2/... };
+allow_attach devc_t /dev/ser*;
 allow_attach left_t /dev/left;
 allow_attach right_t /dev/right;
 
@@ -27,8 +30,13 @@ allow right_t self:ability {
 allow devc_t self:ability {
     interrupt
     io
+    pathspace
+    public_channel
 };
 
 allow slogger_t self:ability {
     pathspace
+    public_channel
 };
+
+allow { devc_t left_t right_t trigger_t } slogger_t:channel connect;

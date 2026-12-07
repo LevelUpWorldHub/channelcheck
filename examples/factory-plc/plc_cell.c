@@ -18,7 +18,9 @@ static int io_devctl(resmgr_context_t *ctp, io_devctl_t *msg, RESMGR_OCB_T *ocb)
     if ((status = iofunc_devctl_default(ctp, msg, ocb)) != _RESMGR_DEFAULT) {
         return status;
     }
-    if (ctp->info.cred.euid != 0) {
+    /* QNX 8: _msg_info has no cred member; ask the kernel for the client creds. */
+    struct _client_info cinfo;
+    if (ConnectClientInfo(ctp->info.scoid, &cinfo, 0) == -1 || cinfo.cred.euid != 0) {
         return EPERM;
     }
     return EOK;

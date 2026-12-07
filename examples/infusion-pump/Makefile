@@ -13,7 +13,7 @@ endif
 all: pump_rm clinician_ui ifs
 
 pump_rm: pump_rm.c
-	$(QCC) -V$(QCC_V) -Wall -Wextra -o $@ pump_rm.c
+	$(QCC) -V$(QCC_V) -Wall -Wextra -o $@ pump_rm.c -lsecpol
 
 clinician_ui: clinician_ui.c
 	$(QCC) -V$(QCC_V) -Wall -Wextra -o $@ clinician_ui.c

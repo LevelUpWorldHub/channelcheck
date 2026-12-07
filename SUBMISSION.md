@@ -20,7 +20,7 @@ It also prints a least-privilege policy from the paths and the edges it observed
 
 ## How we built it
 
-TypeScript and Node 22. The engine has no filesystem and no DOM, so the CLI and the Vite/React workbench run the same functions. Samples are four QNX 8.0 workspaces: an ADAS sensor bus, an infusion-pump resource manager, a factory PLC, and a hardened baseline. Each has C, a `.build`, a `.secpol`, a Makefile (`qcc -Vgcc_ntox86_64` / `qcc -Vgcc_ntoaarch64le`, `mkifs`, `secpolcompile`), and the shared CMake toolchain files for x86_64 and aarch64le. The grammars follow the QNX 8.0 `mkifs` and security-policy language pages.
+TypeScript and Node 22. The engine has no filesystem and no DOM, so the CLI and the Vite/React workbench run the same functions. Samples are QNX 8.0 workspaces: an ADAS sensor bus, an infusion-pump resource manager, a factory PLC, a hardened baseline, a channel-connect denial, and a MsgSend cycle. Each has C, a `.build`, a `.secpol`, and a Makefile (`qcc -Vgcc_ntox86_64` / `qcc -Vgcc_ntoaarch64le`, `mkifs`, `secpolcompile`). Shared CMake toolchain files cover x86_64 and aarch64le. `bash scripts/qnx-prove.sh` is the SDP 8.0 command that compiles those programs, builds the two prove images, boots QEMU x86_64 with KVM, and writes a predicted-versus-observed report. That command has not been executed in this submission tree: there is no serial transcript in the repo. The grammars follow the QNX 8.0 `mkifs` and security-policy language pages.
 
 ## Challenges
 
@@ -28,7 +28,7 @@ TypeScript and Node 22. The engine has no filesystem and no DOM, so the CLI and 
 
 ## Accomplishments that we're proud of
 
-The ADAS sample goes from a visible `MsgSend` cycle and a root ability to zero critical findings in one fix, and a second fix does not change the files again. The hardened baseline scans clean. The same engine runs in the terminal and in the browser, including on files the user drops in. We did not pretend the SDP executed.
+The ADAS sample goes from a visible `MsgSend` cycle and a root ability to zero critical findings in one fix, and a second fix does not change the files again. The hardened baseline scans clean. The same engine runs in the terminal and in the browser, including on files the user drops in. The prove script refuses to run without `qnxsdp-env.sh`. We did not pretend the SDP executed, and the README section reserved for transcripts is empty.
 
 ## What we learned
 
@@ -50,8 +50,8 @@ Also aimed at the Grand Prize.
 
 ## Bonus prizes
 
-- Best Use of QNX-specific Technologies — the analyzer is the `mkifs` grammar, the QNX 8.0 secpol language, and Neutrino message passing. The samples are IFS images for x86_64 and aarch64le.
-- Best Codelab / Tutorial — `docs/CODELAB.md`, the Codelab tab in the workbench, and `docs/codelab/index.html`. Six steps: write a resource manager, the buildfile, and the policy; detect the `MsgSend` deadlock and the privilege leak; remove them with ChannelCheck; build and boot with QNX SDP 8.0 QEMU for x86_64 and aarch64le.
+- Best Use of QNX-specific Technologies — the analyzer is the `mkifs` grammar, the QNX 8.0 secpol language, and Neutrino message passing. The prove script's QEMU x86_64 boot is the run that has to be captured after SDP 8.0 is installed. This submission does not include that capture yet.
+- Best Codelab / Tutorial — `docs/CODELAB.md`, the Codelab tab in the workbench, and `docs/codelab/index.html`. Six steps: write a resource manager, the buildfile, and the policy; detect the `MsgSend` deadlock and the privilege leak; remove them with ChannelCheck; build and boot with `bash scripts/qnx-prove.sh` on QNX SDP 8.0.
 
 ## Codelab URL
 

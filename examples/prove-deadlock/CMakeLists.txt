@@ -1,0 +1,7 @@
+cmake_minimum_required(VERSION 3.21)
+project(prove_deadlock C)
+add_executable(left_rm left_rm.c)
+add_executable(right_rm right_rm.c)
+add_executable(trigger trigger.c)
+target_link_libraries(left_rm secpol)
+target_link_libraries(right_rm secpol)

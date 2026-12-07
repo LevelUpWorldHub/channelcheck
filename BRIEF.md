@@ -9,7 +9,7 @@ Shipped, and covered by tests:
 - A fixer that rewrites those three artifacts together and is idempotent.
 - CLI: `scan`, `graph`, `fix --dry-run` / `--write`, `sarif`, `ci`, `policy`, `ui`.
 - Workbench: graph, findings with the source line, boot timeline, score before and after, live edit, drag-and-drop, SARIF / JSON / Markdown export, codelab tab.
-- Four QNX 8.0 workspaces, both CMake toolchain files, both QEMU scripts, GitHub Actions.
+- Six QNX 8.0 workspaces, both CMake toolchain files, `scripts/qnx-prove.sh`, GitHub Actions.
 
 The demo does not depend on a board, a login, or a model API.
 
@@ -17,7 +17,7 @@ The demo does not depend on a board, a login, or a model API.
 
 - No binary IFS disassembler. The input is source.
 - No Language Server. The workbench and the CLI are the interface.
-- No flashing a physical board, and no claim that QEMU ran in CI.
+- No flashing a physical board, and no claim that QEMU ran in CI. `scripts/qnx-prove.sh` is the command that has to be run after SDP 8.0 is installed. The tree does not contain its serial output.
 - No second policy language. QNX 8.0 secpol only.
 - No generated fixes for findings that need a human choice beyond the mechanical repairs (for example, which ability a custom driver truly needs). Those stay as findings.
 

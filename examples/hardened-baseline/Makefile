@@ -13,7 +13,7 @@ endif
 all: telemetry_rm telemetry_client ifs
 
 telemetry_rm: telemetry_rm.c
-	$(QCC) -V$(QCC_V) -Wall -Wextra -o $@ telemetry_rm.c
+	$(QCC) -V$(QCC_V) -Wall -Wextra -o $@ telemetry_rm.c -lsecpol
 
 telemetry_client: telemetry_client.c
 	$(QCC) -V$(QCC_V) -Wall -Wextra -o $@ telemetry_client.c

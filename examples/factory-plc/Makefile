@@ -13,7 +13,7 @@ endif
 all: plc_cell supervisor ifs
 
 plc_cell: plc_cell.c
-	$(QCC) -V$(QCC_V) -Wall -Wextra -o $@ plc_cell.c
+	$(QCC) -V$(QCC_V) -Wall -Wextra -o $@ plc_cell.c -lsecpol
 
 supervisor: supervisor.c
 	$(QCC) -V$(QCC_V) -Wall -Wextra -o $@ supervisor.c

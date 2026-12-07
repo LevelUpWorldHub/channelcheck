@@ -1,5 +1,7 @@
 # ChannelCheck
 
+Apache License 2.0. The full text is [LICENSE](LICENSE).
+
 Static analyzer, IPC deadlock detector, and interactive security-policy workbench for QNX SDP 8.0.
 
 ChannelCheck reads the three artifacts that actually define a QNX 8.0 image: the `mkifs` buildfile, the security policy, and the Neutrino C that calls `MsgSend` and `resmgr_attach`. One engine serves the CLI and the browser. It runs on Linux, macOS, and Windows with Node 22. It does not need the QNX toolchain to analyze a tree.
@@ -51,57 +53,78 @@ Drop your own `.build`, `.secpol`, and `.c` files onto the workbench. Edit them 
 | `examples/infusion-pump` | aarch64le raw | High-priority unconfined pump, physical-memory ability. |
 | `examples/factory-plc` | x86_64 BIOS | Wildcard channel allow, qconn, duplicate target. |
 | `examples/hardened-baseline` | x86_64 BIOS | Clean image. `channelcheck ci` exits 0. |
+| `examples/prove-deny` | x86_64 multiboot | Client has no `channel connect` rule. Built by `scripts/qnx-prove.sh`. |
+| `examples/prove-deadlock` | x86_64 multiboot | Synchronous `MsgSend` cycle. The host wait is a timeout, not a measured block time. |
 
 ## QNX SDP 8.0 and QEMU
 
-Install [QNX SDP 8.0](https://www.qnx.com/developers/docs/8.0/com.qnx.doc.neutrino.utilities/topic/about.html) and source its environment. The path varies by install. A typical layout is:
+Target for the proof run: **QNX SDP 8.0**, guest **QEMU x86_64**, toolchain **`qcc -Vgcc_ntox86_64`**. Host: Linux x86_64 with KVM (`/dev/kvm`).
+
+One command, after the SDP environment is sourced:
 
 ```bash
-. /opt/qnx800/qnxsdp-env.sh
+bash scripts/qnx-prove.sh
 ```
 
-That puts `qcc`, `mkifs`, and `secpolcompile` on `PATH` and sets `QNX_HOST` and `QNX_TARGET`.
+That script compiles the sample C with `qcc`, compiles every `.secpol` with `secpolcompile -o`, builds the two prove images with `mkifs -v`, boots them with `qemu-system-x86_64 -accel kvm -kernel`, captures serial to `build/qnx-prove/transcripts/`, boots a `mkqnximage --type=qemu --arch=x86_64` image headless (`--run=-h`), and writes `build/qnx-prove/PREDICTED_VS_OBSERVED.md`. If `QNX_HOST` or `qcc` is missing it exits and says so. It does not invent toolchain or serial output.
 
-Build every sample for the CPU its buildfile names, or cross both ways. The Makefiles select the compiler variant:
+`bash scripts/qnx-prove.sh --check` only runs that preflight.
 
-- `CPU=x86_64` → `qcc -Vgcc_ntox86_64`
-- `CPU=aarch64le` → `qcc -Vgcc_ntoaarch64le`
+### What was run in this repository
+
+No serial transcript is in this tree. `qcc`, `mkifs`, `secpolcompile`, and QEMU were not executed here. The section below is the place to paste the report after the script runs on a machine that has SDP 8.0. Until then it stays empty on purpose.
+
+### Observed on QNX — fill after `scripts/qnx-prove.sh`
+
+<!-- Paste build/qnx-prove/PREDICTED_VS_OBSERVED.md and the transcript files here only after the script prints them. Do not type a console log from memory. -->
+
+(none)
+
+### Commands the script uses, and what was checked against the docs
+
+Checked against the QNX pages fetched while preparing this tree (QNX Everywhere QSTI getting started, QNX SDP 8.0 `mkifs`, `secpolcompile`, `mkqnximage`, and the security-policy language; plus the QNX "From the Board Up" multiboot article):
+
+- Source `qnxsdp-env.sh`. QSTI package id `com.qnx.qnx800.quickstart.qemu`, unpacked under the SDP `images/qemu` tree. Install `qemu-kvm` on Ubuntu as that guide says.
+- `secpolcompile -o <compiled> <policy>` and ship the blob as `/proc/boot/secpol.bin`.
+- `mkifs` buildfile attribute `[virtual=x86_64,multiboot]` (bootfile `multiboot.boot`). `mkifs -v buildfile image`.
+- Bootstrap `startup-x86 -D 8250` then `procnto-smp-instr`, and `qemu-system-x86_64 -cpu max -smp 1 -display none -kernel image.ifs -serial stdio`, from the QNX multiboot article.
+- `mkqnximage --type=qemu --arch=x86_64`, snippets `local/snippets/post_start.custom` (shell) and `ifs_files.custom` (mkifs syntax), headless `mkqnximage --run=-h`, console file `output/qemu.out`, stop with `mkqnximage --stop`.
+- `allow <client> <server>:channel connect` is the rule a typed channel connect needs.
+
+Not on those pages, so the script records them in the transcript preamble and a failed boot stays a failed boot:
+
+- `-accel kvm` and `-m 512` on the probe QEMU command. KVM is required by this script (`/dev/kvm`). The QSTI guide installs a KVM-enabled QEMU; it does not show this exact `mkifs` command line.
+- `devc-ser8250 -e -b115200 0x3f8,4` together with `startup-x86 -D 8250` on the same UART.
+- The libc symlink. The script reads the ELF interpreter and `NEEDED` entries with the SDP `readelf` and rewrites the staged buildfile. It does not keep a guessed SONAME when they disagree.
+- `-lsecpol` on resource managers that call `secpol_transition_type`. `qcc` will fail the script if that library name is wrong.
+- Whether `mkqnximage --run=-h` puts `kvm` on the QEMU command line. The script reads `/proc/<pid>/cmdline` and will not call that boot "matched" unless it does.
+- The numeric value of `EACCES`. The guest prints `errno=EACCES` only when the headers' `EACCES` compares equal. The report matches that token. It does not assume a number.
+- `io_read_t` / `_IO_READ` field layout used by the deadlock probe. `qcc` accepts or rejects it. The report accepts a hang only if the guest prints `event=entered` and never `event=finished`.
+
+The older `scripts/qemu-x86_64.sh` and `scripts/qemu-aarch64le.sh` launchers still refuse to run without `qcc`. They are not the proof command. `virtual=x86_64,bios` images are disk images (`-drive file=…,format=raw`). `virtual=aarch64le,raw` is `qemu-system-aarch64 -M virt -kernel`. Neither launcher has been executed in this repository.
+
+### Install, then the one command
+
+1. Request the free non-commercial license at [qnx.com/getqnx](https://www.qnx.com/getqnx) and install **QNX Software Center**, then **QNX SDP 8.0**.
+2. In QNX Software Center, install the QEMU quickstart package `com.qnx.qnx800.quickstart.qemu` (QSTI) and the x86_64 OS target the SDP uses for `startup-x86` and `procnto-smp-instr`.
+3. On Ubuntu, install QEMU with KVM as the [QSTI guide](https://www.qnx.com/developers/docs/qnxeverywhere/com.qnx.doc.target_images/topic/qsti_qemu/about.html) describes (`qemu-system-x86` and `qemu-kvm`).
+4. Source the SDP and run the proof script:
 
 ```bash
-make -C examples/adas-sensor-bus CPU=x86_64
-make -C examples/factory-plc CPU=x86_64
-make -C examples/hardened-baseline CPU=x86_64
-make -C examples/infusion-pump CPU=aarch64le
+. ~/qnx800/qnxsdp-env.sh
+bash scripts/qnx-prove.sh
 ```
 
-Each Makefile compiles the C, runs `secpolcompile -o <name>.secpol.bin <name>.secpol`, then `mkifs <name>.build <name>.ifs`.
+`~/qnx800` is the path the QSTI guide calls typical. Use the directory where Software Center actually installed the SDP if it differs. The script also accepts `/opt/qnx800` only because that is a common layout; it does not search the disk for a license.
 
-CMake toolchains live in `cmake/`. They require `QNX_HOST` and `QNX_TARGET`.
+Makefiles select the compiler variant: `CPU=x86_64` → `qcc -Vgcc_ntox86_64`, `CPU=aarch64le` → `qcc -Vgcc_ntoaarch64le`. CMake toolchains are `cmake/qnx800-x86_64.cmake` and `cmake/qnx800-aarch64le.cmake`. They require `QNX_HOST` and `QNX_TARGET`. Resource managers link `-lsecpol`.
 
-```bash
-cmake -S examples/hardened-baseline -B build/telemetry-x86 \
-  -DCMAKE_TOOLCHAIN_FILE="$PWD/cmake/qnx800-x86_64.cmake"
-cmake --build build/telemetry-x86
+Host checks that did run here: `npm test`, `npm run typecheck`, and the CLI against the workspaces. Pages used for the command list:
 
-cmake -S examples/infusion-pump -B build/pump-arm \
-  -DCMAKE_TOOLCHAIN_FILE="$PWD/cmake/qnx800-aarch64le.cmake"
-cmake --build build/pump-arm
-```
-
-Boot the image you just built:
-
-```bash
-sh scripts/qemu-x86_64.sh examples/hardened-baseline/telemetry.ifs
-sh scripts/qemu-aarch64le.sh examples/infusion-pump/pump.ifs
-```
-
-`virtual=x86_64,bios` is a disk image, so the x86 script uses `-drive file=…,format=raw,media=disk`. `virtual=aarch64le,raw` is loaded with `qemu-system-aarch64 -M virt -kernel`. The scripts exit if `qcc` is not on `PATH`. They will not silently skip the boot and print a fake console.
-
-### What was run on this project
-
-Verified on Linux with Node 22: `npm test`, `npm run typecheck`, `npm run build`, and the CLI against the four samples. `qcc` is not installed in that environment. No `mkifs`, `secpolcompile`, or QEMU transcript in this repository was produced by executing the SDP. The buildfiles, policies, and C are written to the QNX 8.0 grammars published at:
-
+- [QSTI getting started](https://www.qnx.com/developers/docs/qnxeverywhere/com.qnx.doc.target_images/topic/qsti_qemu/getting_started.html)
 - [mkifs](https://www.qnx.com/developers/docs/8.0/com.qnx.doc.neutrino.utilities/topic/m/mkifs.html)
+- [mkqnximage](https://www.qnx.com/developers/docs/8.0/com.qnx.doc.neutrino.utilities/topic/m/mkqnximage.html)
+- [secpolcompile](https://www.qnx.com/developers/docs/8.0/com.qnx.doc.neutrino.utilities/topic/s/secpolcompile.html)
 - [Security policy language](https://www.qnx.com/developers/docs/8.0/com.qnx.doc.security.system/topic/manual/secpol_language.html)
 
 ## Codelab
@@ -116,7 +139,7 @@ src/cli        channelcheck
 web/           Vite workbench
 examples/      four QNX 8.0 workspaces
 cmake/         qnx800-x86_64.cmake, qnx800-aarch64le.cmake
-scripts/       QEMU launchers
+scripts/       qnx-prove.sh and the older QEMU launchers
 ```
 
 The workbench imports `src/engine` directly. `npm run build` typechecks the CLI into `dist/` and writes the static site to `dist-web/`. `vercel.json` publishes `dist-web`.

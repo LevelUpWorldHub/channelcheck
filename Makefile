@@ -1,5 +1,5 @@
 # Host targets use Node. QNX targets need QNX SDP 8.0 on PATH (qnxsdp-env.sh).
-.PHONY: test typecheck build scan-adas scan-clean
+.PHONY: test typecheck build scan-adas scan-clean qnx-prove
 
 test:
 	npm test
@@ -16,7 +16,10 @@ scan-adas:
 scan-clean:
 	npx tsx src/cli/index.ts ci examples/hardened-baseline
 
-# SDP 8.0 examples. These fail clearly when qcc is absent.
+# SDP 8.0. qnx-prove is the QEMU x86_64 proof. It fails if qnxsdp-env.sh was not sourced.
+qnx-prove:
+	bash scripts/qnx-prove.sh
+
 qnx-x86_64:
 	$(MAKE) -C examples/hardened-baseline CPU=x86_64
 	$(MAKE) -C examples/adas-sensor-bus CPU=x86_64

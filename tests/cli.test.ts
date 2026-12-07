@@ -16,6 +16,7 @@ describe("channelcheck CLI", () => {
   it("prints a version and a usage line", () => {
     expect(run(["--version"]).stdout.trim()).toBe("1.0.0");
     expect(run(["--help"]).stdout).toContain("channelcheck scan");
+    expect(run(["--help"]).stdout).toContain("channelcheck compare");
   });
 
   it("fails CI on the ADAS image and passes the hardened baseline", () => {

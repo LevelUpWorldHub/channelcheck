@@ -1,0 +1,22 @@
+# Channel connect is intentionally absent for gate_client_t.
+type slogger_t;
+type devc_t;
+type gate_t;
+type gate_client_t;
+
+allow_attach gate_t /dev/gate;
+
+allow gate_t self:ability {
+    spawn
+    prot_exec
+    pathspace
+};
+
+allow devc_t self:ability {
+    interrupt
+    io
+};
+
+allow slogger_t self:ability {
+    pathspace
+};

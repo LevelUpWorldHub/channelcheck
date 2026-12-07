@@ -30,9 +30,17 @@ const blurbs: Record<string, { name: string; blurb: string }> = {
     name: "Hardened baseline",
     blurb: "The pattern the fixer aims for. Fixed-priority channel, on -T, secpolpush first, no debug shell.",
   },
+  "prove-deny": {
+    name: "Prove: secpol denial",
+    blurb: "x86_64 multiboot image whose client has no channel connect rule. The QEMU transcript is produced by scripts/qnx-prove.sh, not stored in this tree.",
+  },
+  "prove-deadlock": {
+    name: "Prove: MsgSend deadlock",
+    blurb: "x86_64 multiboot image with a synchronous MsgSend cycle. A hang is a host timeout in scripts/qnx-prove.sh. No serial log is committed here.",
+  },
 };
 
-const order = ["adas-sensor-bus", "infusion-pump", "factory-plc", "hardened-baseline"];
+const order = ["adas-sensor-bus", "infusion-pump", "factory-plc", "hardened-baseline", "prove-deny", "prove-deadlock"];
 const groups = new Map<string, SourceFile[]>();
 
 for (const [file, content] of Object.entries(raw)) {

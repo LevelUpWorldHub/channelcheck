@@ -1,5 +1,6 @@
 #!/bin/sh
 # Boot a QNX SDP 8.0 aarch64le raw IFS (mkifs virtual=aarch64le,raw).
+# The x86_64 proof command is bash scripts/qnx-prove.sh. This launcher is not that command.
 # Not run by ChannelCheck CI: this host does not ship qcc or QEMU.
 set -eu
 IMAGE=${1:-}

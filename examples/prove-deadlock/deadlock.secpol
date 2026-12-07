@@ -1,0 +1,34 @@
+# Both directions of the server cycle are allowed, so a hang is not a secpol denial.
+type slogger_t;
+type devc_t;
+type left_t;
+type right_t;
+type trigger_t;
+
+allow_attach left_t /dev/left;
+allow_attach right_t /dev/right;
+
+allow left_t right_t:channel connect;
+allow right_t left_t:channel connect;
+allow trigger_t left_t:channel connect;
+
+allow left_t self:ability {
+    spawn
+    prot_exec
+    pathspace
+};
+
+allow right_t self:ability {
+    spawn
+    prot_exec
+    pathspace
+};
+
+allow devc_t self:ability {
+    interrupt
+    io
+};
+
+allow slogger_t self:ability {
+    pathspace
+};

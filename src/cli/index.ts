@@ -3,7 +3,8 @@ import { createReadStream, existsSync, mkdirSync, readdirSync, readFileSync, sta
 import { createServer } from "node:http";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
-import { applySafeFixes, scanWorkspace, synthesizePolicy, toMarkdown, toSarif, toText, analyze } from "../engine/index.js";
+import { applySafeFixes, compareObserved, compareSummary, observedMarkdown, scanWorkspace, synthesizePolicy, toMarkdown, toSarif, toText, analyze } from "../engine/index.js";
+import type { ObserveCase } from "../engine/observe.js";
 import type { SourceFile } from "../engine/types.js";
 import { VERSION } from "../engine/version.js";
 
@@ -49,9 +50,25 @@ Usage:
   channelcheck sarif [dir] [-o file.sarif]
   channelcheck ci [dir]
   channelcheck policy [dir]
+  channelcheck compare --out report.md --scan id|dir|transcript|status|rule [--boot id|scenario|transcript|status]
   channelcheck ui [--port 4179]
   channelcheck --version
 `);
+}
+
+function readOrNull(file: string): string | null {
+  if (!file || file === "-") return null;
+  if (!existsSync(file)) return null;
+  return readFileSync(file, "utf8");
+}
+
+function splitSpec(spec: string | undefined, count: number): string[] {
+  const parts = (spec ?? "").split("|");
+  if (parts.length !== count || parts.some((part) => part.length === 0)) {
+    console.error(`channelcheck: expected ${count} non-empty |-separated fields`);
+    process.exit(2);
+  }
+  return parts;
 }
 
 function argValue(argv: string[], flag: string): string | undefined {
@@ -172,6 +189,58 @@ function main(argv: string[]): void {
     const again = scanWorkspace(fixed.files);
     console.log(`Wrote ${fixed.applied} file(s).`);
     console.log(toText(again));
+    return;
+  }
+  if (command === "compare") {
+    const out = argValue(rest, "--out");
+    if (!out) {
+      console.error("channelcheck: compare requires --out");
+      process.exit(2);
+    }
+    const cases: ObserveCase[] = [];
+    for (let i = 0; i < rest.length; i++) {
+      const flag = rest[i];
+      if (flag === "--out") {
+        i++;
+        continue;
+      }
+      if (flag === "--scan") {
+        const [id, dir, transcript, status, rule] = splitSpec(rest[i + 1], 5);
+        i++;
+        const loaded = load(dir);
+        cases.push({
+          id,
+          kind: "prediction",
+          expectedRule: rule,
+          scenario: id,
+          scan: scanWorkspace(loaded.files),
+          transcript: readOrNull(transcript),
+          hostStatus: readOrNull(status),
+        });
+        continue;
+      }
+      if (flag === "--boot") {
+        const [id, scenario, transcript, status] = splitSpec(rest[i + 1], 4);
+        i++;
+        cases.push({
+          id,
+          kind: "boot",
+          scenario,
+          transcript: readOrNull(transcript),
+          hostStatus: readOrNull(status),
+        });
+      }
+    }
+    if (!cases.length) {
+      console.error("channelcheck: compare requires at least one --scan or --boot");
+      process.exit(2);
+    }
+    const rows = compareObserved(cases);
+    const markdown = `${observedMarkdown(rows, cases)}\n`;
+    mkdirSync(path.dirname(path.resolve(out)), { recursive: true });
+    writeFileSync(out, markdown);
+    console.log(compareSummary(rows));
+    console.log(`wrote ${out}`);
     return;
   }
   if (command === "ci") {

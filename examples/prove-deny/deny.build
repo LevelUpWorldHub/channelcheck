@@ -1,0 +1,37 @@
+# QNX SDP 8.0 probe — channel connect denied.
+# virtual=x86_64,multiboot selects multiboot.boot (mkifs). QEMU -kernel loads it.
+# scripts/qnx-prove.sh rewrites the libc symlink lines from the linked ELF
+# when the SONAME or interpreter differs. Do not treat this file as a boot log.
+[virtual=x86_64,multiboot] boot = {
+    startup-x86 -D 8250
+    PATH=/proc/boot:/bin:/usr/bin LD_LIBRARY_PATH=/proc/boot:/lib:/usr/lib procnto-smp-instr
+}
+
+[+script] startup-script = {
+    display_msg "CHANNELCHECK_MARKER scenario=deny event=script"
+    # CHANNELCHECK_LINKER_START
+    procmgr_symlink ../../proc/boot/libc.so.5 /usr/lib/ldqnx-64.so.2
+    # CHANNELCHECK_LINKER_END
+    secpolpush
+    on -T slogger_t slogger2 &
+    on -T devc_t devc-ser8250 -e -b115200 0x3f8,4 &
+    waitfor /dev/ser1
+    reopen /dev/ser1
+    on -T gate_t gate_rm &
+    waitfor /dev/gate
+    on -T gate_client_t gate_client &
+}
+
+[uid=0 gid=0 perms=0644] /proc/boot/secpol.bin = deny.secpol.bin
+[uid=0 gid=0 perms=0755] /proc/boot/gate_rm = gate_rm
+[uid=0 gid=0 perms=0755] /proc/boot/gate_client = gate_client
+# CHANNELCHECK_LINK_START
+[type=link] /usr/lib/ldqnx-64.so.2=/proc/boot/libc.so.5
+# CHANNELCHECK_LINK_END
+# CHANNELCHECK_LIBS_START
+libc.so.5
+libsecpol.so
+slogger2
+devc-ser8250
+secpolpush
+# CHANNELCHECK_LIBS_END

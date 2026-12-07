@@ -172,45 +172,20 @@ npx channelcheck sarif examples/adas-sensor-bus -o adas.sarif
 
 ## Step 6 — Build and boot with QNX SDP 8.0
 
-On a machine where SDP 8.0 is installed:
+On a Linux x86_64 machine where SDP 8.0 is installed and `/dev/kvm` is usable:
 
 ```bash
-. /opt/qnx800/qnxsdp-env.sh
-
-make -C examples/hardened-baseline CPU=x86_64
-make -C examples/adas-sensor-bus CPU=x86_64
-make -C examples/factory-plc CPU=x86_64
-make -C examples/infusion-pump CPU=aarch64le
+. ~/qnx800/qnxsdp-env.sh
+bash scripts/qnx-prove.sh
 ```
 
-Each Makefile calls:
+That is the proof command. It compiles with `qcc -Vgcc_ntox86_64`, runs `secpolcompile -o`, runs `mkifs -v` on `examples/prove-deny` and `examples/prove-deadlock`, boots those multiboot images with `qemu-system-x86_64 -accel kvm -kernel`, and writes `build/qnx-prove/PREDICTED_VS_OBSERVED.md`. It also builds a QEMU image with `mkqnximage --type=qemu --arch=x86_64` and starts it headless (`mkqnximage --run=-h`). If the SDP is not sourced, the script exits. It does not print a fake console.
 
-- `qcc -Vgcc_ntox86_64` or `qcc -Vgcc_ntoaarch64le`
-- `secpolcompile -o policy.bin policy.secpol`
-- `mkifs image.build image.ifs`
+The other Makefiles use the same compiler switch, `qcc -Vgcc_ntoaarch64le` when `CPU=aarch64le`, `secpolcompile`, and `mkifs`. CMake toolchains are `cmake/qnx800-x86_64.cmake` and `cmake/qnx800-aarch64le.cmake`.
 
-CMake, when you prefer it:
+`examples/prove-deny` is the channel-connect denial. `examples/prove-deadlock` is the `MsgSend` cycle. Read those sources before you boot them. The codelab does not include their serial output, because this copy of the tree has not run `qcc`.
 
-```bash
-cmake -S examples/hardened-baseline -B build/telemetry-x86 \
-  -DCMAKE_TOOLCHAIN_FILE=$PWD/cmake/qnx800-x86_64.cmake
-cmake --build build/telemetry-x86
-
-cmake -S examples/infusion-pump -B build/pump-arm \
-  -DCMAKE_TOOLCHAIN_FILE=$PWD/cmake/qnx800-aarch64le.cmake
-cmake --build build/pump-arm
-```
-
-The x86_64 buildfile uses `[virtual=x86_64,bios]`, which is a disk image. The aarch64le buildfile uses `[virtual=aarch64le,raw]`, which QEMU can load with `-kernel`.
-
-```bash
-sh scripts/qemu-x86_64.sh examples/hardened-baseline/telemetry.ifs
-sh scripts/qemu-aarch64le.sh examples/infusion-pump/pump.ifs
-```
-
-The scripts refuse to run when `qcc` is absent, so a host that only has Node cannot pretend it booted the image.
-
-**What was verified where.** The parser, the deadlock detector, the fixer, the SARIF output, the CLI exit codes, and the workbench were run on Linux with Node 22. `qcc`, `mkifs`, `secpolcompile`, and QEMU were not installed in that environment, and this codelab does not include their console output. The commands above are the SDP 8.0 commands to run on a machine that has the toolchain.
+**What was verified where.** The parser, the deadlock detector, the fixer, the SARIF output, the CLI exit codes, the compare report (including the negative cases), and the workbench were run on Linux with Node 22. `qcc`, `mkifs`, `secpolcompile`, and QEMU were not installed in that environment.
 
 ## What to try next
 

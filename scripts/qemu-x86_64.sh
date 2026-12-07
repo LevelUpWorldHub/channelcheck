@@ -1,5 +1,6 @@
 #!/bin/sh
 # Boot a QNX SDP 8.0 x86_64 BIOS IFS (mkifs virtual=x86_64,bios).
+# The proof command is bash scripts/qnx-prove.sh (multiboot + KVM). This launcher is not that command.
 # Not run by ChannelCheck CI: this host does not ship qcc or QEMU.
 set -eu
 IMAGE=${1:-}

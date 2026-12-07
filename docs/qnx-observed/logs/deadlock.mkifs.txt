@@ -1,0 +1,32 @@
+  Offset     Size    Entry   Ramoff     Target=Host
+  400000      200        0     ----     *.boot=/home/box/qnx800/target/qnx/x86_64/boot/sys/multiboot.boot
+  400200      100     ----     ----     Startup-header
+  400300    30048   402058     ----     startup.*=/tmp/mkxfs.4NeHdb
+  430348       5c     ----     ----     Image-header
+  4303a4      51c     ----     ----     Image-directory
+    ----     ----     ----     ----     Root-dirent
+  4308c0      3e0     ----     ----     proc/boot/secpol.bin=/workspace/channelcheck-qnx/build/qnx-prove/staging/deadlock/deadlock.secpol.bin
+  430ca0      2c4     ----     ----     proc/boot/startup-script=/tmp/mkxfs.jnmVGt
+    ----     ----     ----     ----     usr/lib/ldqnx-64.so.2 -> /proc/boot/ldqnx-64.so.2
+    ----     ----     ----     ----         proc
+    ----     ----     ----     ----         proc/boot
+    ----     ----     ----     ----         usr
+    ----     ----     ----     ----         usr/lib
+  431000    f0000 ffff800000049b7e     ----     proc/boot/procnto-smp-instr=/tmp/mkxfs.va17H3
+  521000     3000      c60     ----     proc/boot/left_rm=/workspace/channelcheck-qnx/build/qnx-prove/staging/deadlock/left_rm
+  524000     3000      c60     ----     proc/boot/right_rm=/workspace/channelcheck-qnx/build/qnx-prove/staging/deadlock/right_rm
+  527000     3000      910     ----     proc/boot/trigger=/workspace/channelcheck-qnx/build/qnx-prove/staging/deadlock/trigger
+  52a000    ad000        0     ----     proc/boot/libc.so.6=/home/box/qnx800/target/qnx/x86_64/lib/libc.so.6
+    ----     ----     ----     ----     proc/boot/libc.so -> libc.so.6
+  5d7000     6000        0     ----     proc/boot/libsecpol.so=/home/box/qnx800/target/qnx/x86_64/lib/libsecpol.so
+  5dd000    13000     47a0     ----     proc/boot/slogger2=/home/box/qnx800/target/qnx/x86_64/bin/slogger2
+  5f0000     6000     1ee0     ----     proc/boot/secpolpush=/home/box/qnx800/target/qnx/x86_64/bin/secpolpush
+  5f6000     9000     4570     ----     proc/boot/on=/home/box/qnx800/target/qnx/x86_64/bin/on
+  5ff000    3b000     5320     ----     proc/boot/ldqnx-64.so.2=/home/box/qnx800/target/qnx/x86_64/usr/lib/ldqnx-64.so.2
+    ----     ----     ----     ----     proc/boot/ldqnx-64.so -> ldqnx-64.so.2
+  63a000     6000        0     ----     proc/boot/libslog2.so.1=/home/box/qnx800/target/qnx/x86_64/lib/libslog2.so.1
+    ----     ----     ----     ----     proc/boot/libslog2.so -> libslog2.so.1
+  640000    1e000        0     ----     proc/boot/libgcc_s.so.1=/home/box/qnx800/target/qnx/x86_64/lib/libgcc_s.so.1
+    ----     ----     ----     ----     proc/boot/libgcc_s.so -> libgcc_s.so.1
+  65e000     6000        0     ----     proc/boot/libsecpol.so.1=/home/box/qnx800/target/qnx/x86_64/lib/libsecpol.so.1
+  664000       44     ----     ----     Image-trailer

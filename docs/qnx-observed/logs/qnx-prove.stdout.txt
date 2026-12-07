@@ -1,0 +1,50 @@
+channelcheck: compiling x86_64 samples with qcc -Vgcc_ntox86_64
+make: Entering directory '/workspace/channelcheck-qnx/examples/prove-deny'
+make: 'gate_rm' is up to date.
+make: 'gate_client' is up to date.
+make: 'deny.secpol.bin' is up to date.
+make: Leaving directory '/workspace/channelcheck-qnx/examples/prove-deny'
+make: Entering directory '/workspace/channelcheck-qnx/examples/prove-deadlock'
+make: 'left_rm' is up to date.
+make: 'right_rm' is up to date.
+make: 'trigger' is up to date.
+make: 'deadlock.secpol.bin' is up to date.
+make: Leaving directory '/workspace/channelcheck-qnx/examples/prove-deadlock'
+channelcheck: extra example adas-sensor-bus FAILED to build (not booted). Log: /workspace/channelcheck-qnx/build/qnx-prove/logs/extra.adas-sensor-bus.txt
+channelcheck: extra example factory-plc FAILED to build (not booted). Log: /workspace/channelcheck-qnx/build/qnx-prove/logs/extra.factory-plc.txt
+channelcheck: extra example hardened-baseline built
+channelcheck: extra example infusion-pump FAILED to build (not booted). Log: /workspace/channelcheck-qnx/build/qnx-prove/logs/extra.infusion-pump.txt
+libc=libc.so.6
+interpreter=/usr/lib/ldqnx-64.so.2
+needed:
+libc.so.6
+libgcc_s.so.1
+libsecpol.so.1
+channelcheck: mkifs -v deny.build deny.ifs
+libc=libc.so.6
+interpreter=/usr/lib/ldqnx-64.so.2
+needed:
+libc.so.6
+libgcc_s.so.1
+libsecpol.so.1
+channelcheck: mkifs -v deadlock.build deadlock.ifs
+libc=libc.so.6
+interpreter=/usr/lib/ldqnx-64.so.2
+needed:
+libc.so.6
+libgcc_s.so.1
+libsecpol.so.1
+channelcheck: mkifs -v deny.build deny-control.ifs
+channelcheck: booting deny (host wait limit 60s)
+channelcheck: deny outcome=exited kvm=no waited_sec=2
+channelcheck: booting deny-control (host wait limit 60s)
+channelcheck: deny-control outcome=exited kvm=no waited_sec=2
+channelcheck: booting deadlock (host wait limit 60s)
+channelcheck: deadlock outcome=timeout kvm=no waited_sec=61
+channelcheck: mkqnximage --type=qemu --arch=x86_64 (QEMU starter image)
+channelcheck: booting starter (mkqnximage image, host wait limit 180s)
+channelcheck: starter outcome=exited kvm=no waited_sec=24
+CHANNELCHECK_COMPARE deny=inconclusive deadlock=inconclusive starter=inconclusive
+wrote /workspace/channelcheck-qnx/build/qnx-prove/PREDICTED_VS_OBSERVED.md
+channelcheck: wrote /workspace/channelcheck-qnx/build/qnx-prove/PREDICTED_VS_OBSERVED.md
+channelcheck: predicted vs observed did not match on every scenario. See /workspace/channelcheck-qnx/build/qnx-prove/PREDICTED_VS_OBSERVED.md

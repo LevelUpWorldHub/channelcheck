@@ -19,7 +19,7 @@ describe("submission documents", () => {
     expect(head).toContain("LICENSE");
   });
 
-  it("teaches six QNX 8.0 steps and does not claim a QEMU transcript", () => {
+  it("teaches six QNX 8.0 steps and reports the QEMU run only from committed transcripts", () => {
     const codelab = read("docs/CODELAB.md");
     for (const step of ["Step 1", "Step 2", "Step 3", "Step 4", "Step 5", "Step 6"]) {
       expect(codelab).toContain(step);
@@ -32,7 +32,16 @@ describe("submission documents", () => {
     expect(read("docs/codelab/index.html")).toContain("scripts/qnx-prove.sh");
     const readme = read("README.md");
     expect(readme).toContain("scripts/qnx-prove.sh");
-    expect(readme).toContain("No serial transcript");
+    expect(readme).toContain("### Observed on QNX");
+    expect(readme).toContain("docs/qnx-observed/");
+    expect(readme).toContain("QEMU TCG, not KVM");
+    // Every guest marker the README quotes must appear in a committed transcript.
+    const transcripts = ["deny", "deadlock", "deny-control", "starter"]
+      .map((name) => read(`docs/qnx-observed/transcripts/${name}.serial`))
+      .join("\n");
+    for (const line of readme.split("\n").filter((l) => l.startsWith("CHANNELCHECK_MARKER"))) {
+      expect(transcripts).toContain(line);
+    }
     const script = read("DEMO_SCRIPT.md");
     expect(script).toContain("0:00");
     expect(script).toContain("scripts/qnx-prove.sh");

@@ -1,5 +1,5 @@
 import { spawnSync } from "node:child_process";
-import { existsSync, readFileSync } from "node:fs";
+import { existsSync, readFileSync, statSync } from "node:fs";
 import path from "node:path";
 import { describe, expect, it } from "vitest";
 
@@ -26,6 +26,10 @@ describe("qnx-prove.sh without SDP", () => {
   });
 
   it("fails loudly when QNX_HOST and QNX_TARGET are unset and does not write a report", () => {
+    // A real SDP run may already have left a report in build/. This run must
+    // neither create one nor touch an existing one.
+    const report = path.join(root, "build/qnx-prove/PREDICTED_VS_OBSERVED.md");
+    const before = existsSync(report) ? statSync(report).mtimeMs : null;
     const result = run([], {
       PATH: "/usr/bin:/bin",
       HOME: "/tmp",
@@ -37,6 +41,7 @@ describe("qnx-prove.sh without SDP", () => {
     expect(text).toContain("QNX SDP 8.0 is not available");
     expect(text).toContain("qnxsdp-env.sh");
     expect(text).toContain("does not invent");
-    expect(existsSync(path.join(root, "build/qnx-prove/PREDICTED_VS_OBSERVED.md"))).toBe(false);
+    const after = existsSync(report) ? statSync(report).mtimeMs : null;
+    expect(after).toBe(before);
   });
 });

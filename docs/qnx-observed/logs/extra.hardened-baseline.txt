@@ -1,0 +1,5 @@
+make: Entering directory '/workspace/channelcheck-qnx/examples/hardened-baseline'
+make: 'telemetry_rm' is up to date.
+make: 'telemetry_client' is up to date.
+make: 'telemetry.secpol.bin' is up to date.
+make: Leaving directory '/workspace/channelcheck-qnx/examples/hardened-baseline'

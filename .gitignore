@@ -27,3 +27,4 @@ examples/prove-deadlock/right_rm
 examples/prove-deadlock/trigger
 examples/prove-deny/gate_client
 examples/prove-deny/gate_rm
+video-out/

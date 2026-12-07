@@ -258,13 +258,18 @@ export function parseSecpol(file: string, content: string): SecpolModel {
       continue;
     }
     if (text.startsWith("allow_attach ")) {
-      const bits = text.slice("allow_attach ".length).trim().split(/\s+/);
-      const typeName = bits[0] ?? "";
-      const path = bits[1] ?? "";
-      const channelType = bits[2];
-      const wildcard = path === "*" || path === "/..." || path.endsWith("/...");
-      const broad = !wildcard && (path.includes("*") || path.includes("..."));
-      attaches.push({ line: stmt.line, typeName, path, channelType, wildcard, broad });
+      const rest = text.slice("allow_attach ".length).trim();
+      const typeName = rest.split(/\s+/)[0] ?? "";
+      const after = rest.slice(typeName.length).trim();
+      // QNX 8 also accepts a brace set of paths: allow_attach t { /a /b };
+      const set = /^\{([^}]*)\}\s*(\S+)?/.exec(after);
+      const paths = set ? set[1].split(/\s+/).filter(Boolean) : [after.split(/\s+/)[0] ?? ""];
+      const channelType = set ? set[2] : after.split(/\s+/)[1];
+      for (const path of paths) {
+        const wildcard = path === "*" || path === "/..." || path.endsWith("/...");
+        const broad = !wildcard && (path.includes("*") || path.includes("..."));
+        attaches.push({ line: stmt.line, typeName, path, channelType, wildcard, broad });
+      }
       continue;
     }
     if (text.startsWith("allow_link ")) {
@@ -363,7 +368,9 @@ export function auditSecpol(model: SecpolModel): Finding[] {
         "QNX-SEC-WILDCARD",
         model.file,
         attach.line,
-        `allow_attach ${attach.typeName} ${attach.path} lets the type register any path.`,
+        attach.path.endsWith("/...") && attach.path !== "/..."
+          ? `allow_attach ${attach.typeName} ${attach.path} lets the type register any path under ${attach.path.slice(0, -4)}.`
+          : `allow_attach ${attach.typeName} ${attach.path} lets the type register any path.`,
       ));
     } else if (attach.broad) {
       findings.push(makeFinding(

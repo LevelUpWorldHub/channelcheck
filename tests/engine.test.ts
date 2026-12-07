@@ -187,3 +187,18 @@ describe("fixes and reports", () => {
     expect(policy).not.toContain("able_priv");
   });
 });
+
+describe("secpol allow_attach brace sets (QNX 8 syntax)", () => {
+  it("reads each path in allow_attach t { ... } and does not treat a path as a type", async () => {
+    const { scanWorkspace } = await import("../src/engine/index.js");
+    const result = scanWorkspace([
+      {
+        path: "p.secpol",
+        content: "type slogger_t;\nallow_attach slogger_t { /dev/slog /dev/slog2/... };\n",
+      },
+    ]);
+    const messages = result.findings.map((finding) => `${finding.ruleId} ${finding.message}`);
+    expect(messages.some((m) => m.includes("QNX-SEC-UNDECLARED-TYPE") && m.includes("/dev/slog"))).toBe(false);
+    expect(messages).toContain("QNX-SEC-WILDCARD allow_attach slogger_t /dev/slog2/... lets the type register any path under /dev/slog2.");
+  });
+});

@@ -13,3 +13,17 @@ coverage/
 .vercel
 .env
 .env.*
+# qcc outputs from scripts/qnx-prove.sh (make -C examples/...)
+examples/adas-sensor-bus/fusion
+examples/adas-sensor-bus/sensor_rm
+examples/factory-plc/plc_cell
+examples/factory-plc/supervisor
+examples/hardened-baseline/telemetry_client
+examples/hardened-baseline/telemetry_rm
+examples/infusion-pump/clinician_ui
+examples/infusion-pump/pump_rm
+examples/prove-deadlock/left_rm
+examples/prove-deadlock/right_rm
+examples/prove-deadlock/trigger
+examples/prove-deny/gate_client
+examples/prove-deny/gate_rm

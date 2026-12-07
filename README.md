@@ -72,13 +72,57 @@ That script compiles the sample C with `qcc`, compiles every `.secpol` with `sec
 
 ### What was run in this repository
 
-No serial transcript is in this tree. `qcc`, `mkifs`, `secpolcompile`, and QEMU were not executed here. The section below is the place to paste the report after the script runs on a machine that has SDP 8.0. Until then it stays empty on purpose.
+On Dec 7, 2026 the script ran on a Linux x86_64 host with QNX SDP 8.0 installed (`com.qnx.qnx800` 8.0.0.00141, toolchain `qcc` 12.2.0 `gcc_ntox86_64`) and QEMU 10.0.13. The raw files are in [`docs/qnx-observed/`](docs/qnx-observed/): the report, every serial transcript and host status file, and the `mkifs`, ELF, and stdout logs. The section below quotes them.
 
-### Observed on QNX — fill after `scripts/qnx-prove.sh`
+That run was under **QEMU TCG, not KVM** (`CHANNELCHECK_ACCEL=tcg`). On that host `/dev/kvm` existed, but every KVM vCPU create hit a host kernel `BUG` in `vmx_vcpu_create` (nested virtualization), and no guest byte reached the serial file. Because the script records `kvm=no`, ChannelCheck scores every row as **inconclusive**, not matched. That is the honest verdict for a TCG run.
 
-<!-- Paste build/qnx-prove/PREDICTED_VS_OBSERVED.md and the transcript files here only after the script prints them. Do not type a console log from memory. -->
+### Observed on QNX
 
-(none)
+Command: `CHANNELCHECK_ACCEL=tcg bash scripts/qnx-prove.sh` with SDP 8.0 sourced. Every `CHANNELCHECK_MARKER` line below was printed by the QNX guest and captured by QEMU. Lines starting `# channelcheck-host` were written by the host script.
+
+| Scenario | Predicted by ChannelCheck | Observed on QNX 8.0 (QEMU TCG) | Report verdict |
+| --- | --- | --- | --- |
+| `prove-deny` | `QNX-SEC-MISSING-ALLOW` at `gate_client.c:46`: no `allow gate_client_t gate_t:channel connect` | `open("/dev/gate")` failed with errno **1** (`EPERM` on QNX), not `EACCES`. `connect-ok` never printed. | inconclusive (errno is not the predicted `EACCES`; also `kvm=no`) |
+| `prove-deny` control | Adding only that allow rule should let the open through | Same image plus that one rule: `open` succeeded; the probe's raw 1-byte `MsgSend` then got errno **22** (`EINVAL`), the resource manager rejecting a non-I/O message | not scored (control run) |
+| `prove-deadlock` | `QNX-IPC-DEADLOCK` at `right_rm.c:56`: `left_rm → right_rm → left_rm` | Guest printed `event=entered` and `handler name=left_rm`, then nothing more. `event=finished` never printed; the host stopped QEMU at its 60 s wait limit. | inconclusive (`kvm=no`) |
+| starter | `mkqnximage --type=qemu --arch=x86_64` image reaches `post_start.custom` | `CHANNELCHECK_MARKER scenario=starter event=post-start`, then `uname -a`: `QNX channelcheck 8.0.0 2026/10/30-09:10:05EDT x86pc x86_64` | inconclusive (`kvm=no`) |
+
+What this shows, stated plainly:
+
+- **Deny.** The missing channel-connect rule really blocks the client on QNX 8.0, and the control proves that rule is the cause. The mismatch is the error code: QNX returned `EPERM`, while ChannelCheck's observer only counts `EACCES` on `open`. ChannelCheck should accept `EPERM` (or the observer should be changed) before this row can ever read "matched".
+- **Deadlock.** The cycle is real: the system hangs after `left_rm` forwards to `right_rm`. `right_rm`'s handler marker never printed because `right_rm` blocks on `open("/dev/left")` (left_rm's only thread is busy in its own `MsgSend`), one call before the `MsgSend` at `right_rm.c:56` that ChannelCheck points at. The host wait is a timeout, not a measured block time.
+- **KVM.** None of these boots were KVM. A KVM-capable host should rerun `bash scripts/qnx-prove.sh` (default `CHANNELCHECK_ACCEL=kvm`) to get rows the report is allowed to call matched.
+
+Deny transcript markers (from [`docs/qnx-observed/transcripts/deny.serial`](docs/qnx-observed/transcripts/deny.serial)):
+
+```
+CHANNELCHECK_MARKER scenario=deny event=script
+CHANNELCHECK_MARKER scenario=deny event=server-up
+CHANNELCHECK_MARKER scenario=deny event=start
+CHANNELCHECK_MARKER scenario=deny event=connect-failed errno=other value=1 call=open
+```
+
+Deadlock transcript markers (from [`docs/qnx-observed/transcripts/deadlock.serial`](docs/qnx-observed/transcripts/deadlock.serial)):
+
+```
+CHANNELCHECK_MARKER scenario=deadlock event=script
+CHANNELCHECK_MARKER scenario=deadlock event=server-up name=left_rm
+CHANNELCHECK_MARKER scenario=deadlock event=server-up name=right_rm
+CHANNELCHECK_MARKER scenario=deadlock event=start
+CHANNELCHECK_MARKER scenario=deadlock event=entered
+CHANNELCHECK_MARKER scenario=deadlock event=handler name=left_rm
+```
+
+Changes the real SDP 8.0 toolchain and target forced on this tree (all in the same commit as the transcripts):
+
+- `ctp->info.cred` does not exist in QNX 8 (`struct _msg_info64` has no `cred`), so `qcc` rejected every resource manager. They now call `ConnectClientInfo(ctp->info.scoid, …)` and check `cinfo.cred.euid`. This moved the deadlock `MsgSend` from `right_rm.c:54` to `right_rm.c:56`.
+- QNX 8 has no `libc.so.5`; libc is `libc.so.6` and the dynamic linker is its own file, `ldqnx-64.so.2`. The buildfiles and the script's symlink rewrite now use it, and `procnto` gets `LDQNX=`.
+- `mkifs` looks up bare host file names through `MKIFS_PATH`, not the working directory, so the script sets it.
+- The IFS also needs `on` and `libslog2.so.1`. With the policy pushed, `slogger2` needs `allow_attach` for `/dev/slog…`, and a type with no rules at all is rejected by `on -T` ("Security type invalid"), so `gate_client_t` got a `prot_exec` ability. None of these grant a channel connect.
+- `devc-ser8250` is no longer started in the probe images: with it on `0x3f8`, no guest line reached the QEMU serial file. Markers now go through the startup debug console.
+- `mkqnximage --run` needs a host network bridge, so the starter boots the `mkqnximage` `output/ifs.bin` and disk with QEMU directly, without networking.
+- `channelcheck compare` tried to load a positional workspace and exited before writing the report; it now runs before that.
+- `secpolcompile` rejects `examples/adas-sensor-bus`, `examples/factory-plc`, and `examples/infusion-pump` policies (they use shorthand such as `allow sensor_t * : * *` that is not the QNX 8 policy language). Those three are scan-only teaching samples and are not booted; the script now logs their build failure in `docs/qnx-observed/logs/extra-examples.txt` instead of stopping. `examples/hardened-baseline` builds.
 
 ### Commands the script uses, and what was checked against the docs
 
@@ -93,8 +137,8 @@ Checked against the QNX pages fetched while preparing this tree (QNX Everywhere 
 
 Not on those pages, so the script records them in the transcript preamble and a failed boot stays a failed boot:
 
-- `-accel kvm` and `-m 512` on the probe QEMU command. KVM is required by this script (`/dev/kvm`). The QSTI guide installs a KVM-enabled QEMU; it does not show this exact `mkifs` command line.
-- `devc-ser8250 -e -b115200 0x3f8,4` together with `startup-x86 -D 8250` on the same UART.
+- `-accel kvm` and `-m 512` on the probe QEMU command. KVM is the default (`/dev/kvm`); `CHANNELCHECK_ACCEL=tcg` boots without it and every status file then records `kvm=no accel=tcg`. The QSTI guide installs a KVM-enabled QEMU; it does not show this exact `mkifs` command line.
+- `startup-x86 -D 8250` as the only console. (An earlier `devc-ser8250 -e -b115200 0x3f8,4` on the same UART swallowed all guest output on SDP 8.0 and was removed.)
 - The libc symlink. The script reads the ELF interpreter and `NEEDED` entries with the SDP `readelf` and rewrites the staged buildfile. It does not keep a guessed SONAME when they disagree.
 - `-lsecpol` on resource managers that call `secpol_transition_type`. `qcc` will fail the script if that library name is wrong.
 - Whether `mkqnximage --run=-h` puts `kvm` on the QEMU command line. The script reads `/proc/<pid>/cmdline` and will not call that boot "matched" unless it does.

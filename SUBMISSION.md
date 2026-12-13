@@ -90,7 +90,7 @@ Open the ADAS sensor bus sample and click **Apply safe fixes**.
 - Repository (public, Apache-2.0, `LICENSE` at the repo root): https://github.com/LevelUpWorldHub/channelcheck
 - Observed QNX results: https://github.com/LevelUpWorldHub/channelcheck/tree/main/docs/qnx-observed
 - Codelab: https://github.com/LevelUpWorldHub/channelcheck/blob/main/docs/CODELAB.md
-- Demo video (YouTube, public): **TO ADD after upload** — file rendered at `channelcheck-qnx-demo.mp4`, 2:24
+- Demo video (YouTube, public): https://youtu.be/vHRyILcZvIs — file rendered at `channelcheck-qnx-demo-v2.mp4`, 2:45
 
 ## Extra fields this hackathon asks for
 
